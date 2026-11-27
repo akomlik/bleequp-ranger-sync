@@ -35,8 +35,10 @@ def build_exiftool_args_for_item(
     tz: ZoneInfo,
     write_filesystem: bool = True,
     overwrite_original: bool = True,
+    model: str = "Rover",
 ) -> list[str]:
     """Generate ExifTool CLI arguments for a single BleeqUP MediaItem."""
+    model_name = (model or "Rover").strip() or "Rover"
     dt_utc = item.corrected_utc.astimezone(timezone.utc)
     dt_loc = dt_utc.astimezone(tz)
 
@@ -57,10 +59,10 @@ def build_exiftool_args_for_item(
         args.extend(
             [
                 "-Keys:Make=BleeqUP",
-                "-Keys:Model=Ranger",
+                f"-Keys:Model={model_name}",
                 "-Keys:Software=bleequp-ranger-sync",
                 "-XMP:LensMake=BleeqUP",
-                "-XMP:LensModel=BleeqUP Ranger 120° Ultra-Wide POV (14mm eq.)",
+                f"-XMP:LensModel=BleeqUP {model_name} 120° Ultra-Wide POV (14mm eq.)",
                 "-XMP:FocalLength=1.8",
                 "-XMP:FocalLengthIn35mmFormat=14",
                 f"-QuickTime:CreateDate={utc_str}",
@@ -86,11 +88,11 @@ def build_exiftool_args_for_item(
         args.extend(
             [
                 "-IFD0:Make=BleeqUP",
-                "-IFD0:Model=Ranger",
+                f"-IFD0:Model={model_name}",
                 "-IFD0:Software=bleequp-ranger-sync",
-                "-EXIF:UniqueCameraModel=BleeqUP Ranger AI Sports Camera Glasses",
+                f"-EXIF:UniqueCameraModel=BleeqUP {model_name} AI Sports Camera Glasses",
                 "-EXIF:LensMake=BleeqUP",
-                "-EXIF:LensModel=BleeqUP Ranger 120° Ultra-Wide POV (14mm eq.)",
+                f"-EXIF:LensModel=BleeqUP {model_name} 120° Ultra-Wide POV (14mm eq.)",
                 "-EXIF:FocalLength=1.8",
                 "-EXIF:FocalLengthIn35mmFormat=14",
                 f"-EXIF:DateTimeOriginal={loc_str}",
@@ -154,6 +156,7 @@ def apply_metadata_and_renames(
     overwrite_original: bool = True,
     rename_shifted: bool = False,
     dry_run: bool = False,
+    model: str = "Rover",
 ) -> tuple[int, list[tuple[str, str]]]:
     """Batch-write metadata via ExifTool and optionally rename shifted files.
 
@@ -204,6 +207,7 @@ def apply_metadata_and_renames(
                 tz=tz,
                 write_filesystem=write_filesystem,
                 overwrite_original=overwrite_original,
+                model=model,
             )
             argfile_lines.extend(file_args)
             argfile_lines.append("-execute")

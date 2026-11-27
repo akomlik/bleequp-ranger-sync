@@ -1,6 +1,6 @@
-# BleeqUP Ranger Sync (`ranger-sync`)
+# BleeqUP Ranger / Rover Sync (`ranger-sync`)
 
-Time-sync, clock-skew recovery, optical/camera EXIF enrichment, and GPX geotagging utility for [**BleeqUP Ranger AI Sports Camera Glasses**](https://www.bleequp.com/products/bleequp-ranger-ai-sports-camera-glasses) media on macOS.
+Time-sync, clock-skew recovery, optical/camera EXIF enrichment, and GPX geotagging utility for [**BleeqUP Rover**](https://www.bleequp.com/products/bleequp-rover-ai-sports-glasses) and [**BleeqUP Ranger**](https://www.bleequp.com/products/bleequp-ranger-ai-sports-camera-glasses) AI Sports Camera Glasses media on macOS.
 
 > **Note:** BleeqUP support has confirmed that native EXIF & GPS metadata embedding is on their roadmap for a future firmware/app release. Until that arrives—and for recovering from pre-Bluetooth-sync RTC/DST clock jumps—`ranger-sync` bridges the gap so your cycling photos and clips integrate seamlessly into **Apple Photos, DaVinci Resolve, Final Cut Pro, iMovie, Lightroom, and Finder** alongside iPhone and action camera footage.
 
@@ -116,10 +116,16 @@ ranger-sync inspect "/path/to/ride_folder"
 ### 2. Sync & Geotag Media (`apply`)
 
 #### Standard One-Liner (Automatic Mode)
-With automatic clock skew detection (`--auto-shift`) and file renaming (`--rename-shifted`) enabled by default, you can simply run:
+With automatic clock skew detection (`--auto-shift`), file renaming (`--rename-shifted`), and host system timezone detection enabled by default, you can simply run:
 
 ```bash
 ranger-sync apply "/path/to/ride_folder"
+```
+
+By default, EXIF/QuickTime camera metadata is tagged as **`BleeqUP Rover`** and uses your Mac's local system timezone. You can override either when processing older Ranger or travel folders:
+
+```bash
+ranger-sync apply "/path/to/ride_folder" --model Ranger --timezone "Europe/Madrid"
 ```
 
 To preview changes first without modifying files on disk, add `--dry-run`:

@@ -13,10 +13,13 @@ from ranger_sync.anomaly import (
     detect_timeline_overlaps,
     parse_offset_seconds,
 )
+from ranger_sync.cli import detect_local_timezone
 from ranger_sync.gpx import GpxIndex, haversine_m
+from ranger_sync.injector import build_exiftool_args_for_item
 from ranger_sync.models import MediaItem, MediaKind, TrackPoint
 from ranger_sync.parser import classify_filename
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 
 class TestRangerSync(unittest.TestCase):
@@ -232,6 +235,42 @@ class TestRangerSync(unittest.TestCase):
         )
         with self.assertRaisesRegex(PhysicalOverlapError, r"brownout|monotonic"):
             assert_physical_continuity([v_early, v_brownout], use_raw=True)
+
+    def test_local_timezone_detection_and_model_tags(self) -> None:
+        tz_name = detect_local_timezone()
+        tz = ZoneInfo(tz_name)
+        self.assertIsNotNone(tz.key)
+
+        t_utc = datetime.fromtimestamp(1795810562.121, tz=timezone.utc)
+        photo = MediaItem(
+            path=Path("/tmp/IMG_1795810562121.JPG"),
+            filename="IMG_1795810562121.JPG",
+            kind=MediaKind.BLEEQUP_PHOTO,
+            raw_epoch_ms=1795810562121,
+            raw_utc=t_utc,
+            corrected_utc=t_utc,
+        )
+        video = MediaItem(
+            path=Path("/tmp/VIDEO_1795810579413.MP4"),
+            filename="VIDEO_1795810579413.MP4",
+            kind=MediaKind.BLEEQUP_VIDEO,
+            raw_epoch_ms=1795810579413,
+            raw_utc=datetime.fromtimestamp(1795810579.413, tz=timezone.utc),
+            corrected_utc=datetime.fromtimestamp(1795810579.413, tz=timezone.utc),
+        )
+        la_tz = ZoneInfo("America/Los_Angeles")
+        photo_rover = build_exiftool_args_for_item(photo, la_tz, model="Rover")
+        self.assertIn("-IFD0:Model=Rover", photo_rover)
+        self.assertIn("-EXIF:UniqueCameraModel=BleeqUP Rover AI Sports Camera Glasses", photo_rover)
+        self.assertIn("-IFD0:Software=bleequp-ranger-sync", photo_rover)
+        self.assertIn("-EXIF:DateTimeOriginal=2026:11:27 12:16:02", photo_rover)
+        self.assertIn("-EXIF:OffsetTimeOriginal=-08:00", photo_rover)
+
+        video_ranger = build_exiftool_args_for_item(video, la_tz, model="Ranger")
+        self.assertIn("-Keys:Model=Ranger", video_ranger)
+        self.assertIn("-XMP:LensModel=BleeqUP Ranger 120° Ultra-Wide POV (14mm eq.)", video_ranger)
+        self.assertIn("-Keys:Software=bleequp-ranger-sync", video_ranger)
+        self.assertIn("-Keys:CreationDate=2026:11:27 12:16:19-08:00", video_ranger)
 
 
 if __name__ == "__main__":

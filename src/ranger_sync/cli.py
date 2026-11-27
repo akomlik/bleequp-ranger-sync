@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .anomaly import (
     PhysicalOverlapError,
@@ -23,6 +24,30 @@ from .parser import scan_media_directory
 from .vision_match import match_ai_motion_images
 
 
+def detect_local_timezone() -> str:
+    """Detect the host's IANA timezone name (macOS / POSIX /etc/localtime), falling back to UTC."""
+    tz_env = os.environ.get("TZ", "").strip()
+    if tz_env:
+        candidate = tz_env.lstrip(":")
+        try:
+            ZoneInfo(candidate)
+            return candidate
+        except ZoneInfoNotFoundError:
+            pass
+
+    localtime = Path("/etc/localtime")
+    try:
+        resolved = str(localtime.resolve())
+        if "zoneinfo/" in resolved:
+            candidate = resolved.split("zoneinfo/", 1)[1]
+            ZoneInfo(candidate)
+            return candidate
+    except (OSError, ZoneInfoNotFoundError):
+        pass
+
+    return "UTC"
+
+
 def add_common_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "directory",
@@ -36,8 +61,13 @@ def add_common_arguments(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument(
         "--timezone",
-        default="Europe/Madrid",
-        help="IANA timezone name for local EXIF/Keys timestamps (default: Europe/Madrid)",
+        default=None,
+        help="IANA timezone name for local EXIF/Keys timestamps (default: auto-detect system timezone)",
+    )
+    p.add_argument(
+        "--model",
+        default=os.environ.get("BLEEQUP_MODEL", "Rover"),
+        help="BleeqUP glasses model name for EXIF/QuickTime metadata, e.g. 'Rover' or 'Ranger' (default: Rover, or BLEEQUP_MODEL)",
     )
     p.add_argument(
         "--shift-files",
@@ -142,7 +172,8 @@ def prepare_pipeline(args: argparse.Namespace) -> tuple[ZoneInfo, GpxIndex, list
     if not directory.is_dir():
         raise FileNotFoundError(f"Directory not found: {directory}")
 
-    tz = ZoneInfo(args.timezone)
+    tz_name = args.timezone or detect_local_timezone()
+    tz = ZoneInfo(tz_name)
     gpx_paths = [args.gpx.expanduser().resolve()] if args.gpx else [directory]
     gpx_index = GpxIndex.from_paths(gpx_paths)
 
@@ -200,11 +231,13 @@ def print_report(
     gpx_index: GpxIndex,
     items: list[MediaItem],
     rename_shifted: bool = False,
+    model: str = "Rover",
 ) -> None:
     bleequp_items = [i for i in items if i.is_bleequp]
     ref_items = [i for i in items if i.kind == MediaKind.REFERENCE_IPHONE]
 
-    print(f"=== BleeqUP Ranger Sync Report: {directory.name} ===")
+    print(f"=== BleeqUP {model} Sync Report: {directory.name} ===")
+    print(f"Camera Model    : BleeqUP {model}")
     print(f"Timezone        : {tz.key}")
     print(
         f"Media Discovered: {len(bleequp_items)} BleeqUP files "
@@ -322,6 +355,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    model_name = (getattr(args, "model", None) or "Rover").strip() or "Rover"
     rename_flag = getattr(args, "rename_shifted", False)
     print_report(
         directory=args.directory.expanduser().resolve(),
@@ -329,6 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         gpx_index=gpx_index,
         items=items,
         rename_shifted=rename_flag,
+        model=model_name,
     )
 
     if args.command == "inspect":
@@ -351,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
             overwrite_original=args.overwrite_original,
             rename_shifted=args.rename_shifted,
             dry_run=dry_run,
+            model=model_name,
         )
         action_verb = "Would update" if dry_run else "Updated"
         print(f"[✓] {action_verb} metadata on {count} BleeqUP media files.")

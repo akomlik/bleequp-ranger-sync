@@ -73,8 +73,9 @@ To guarantee accurate timestamps on every ride:
 1. **Perform a 10-Second Pre-Ride Camera Handshake Before Every Ride (Recommended):**
    - Because the sleep oscillator drifts by **~8–12 minutes per day** while powered off, power on the glasses before rolling out, open the **BleeqUP app**, and **open the Camera Settings screen** (verify/toggle `3K` video mode or open the glasses gallery).
    - This forces the app to wake the **Camera SoC** (not just the BLE tracking service) and snap its internal RTC clock to your iPhone's exact millisecond time—guaranteeing **~0–2s accuracy for the entire ride**.
-2. **Low-Battery Offload & Firmware Rule (Critical):**
-   - Whenever the glasses drop near empty on a ride, **plug them into external USB power before opening the BleeqUP iOS app**, and **never install a firmware update until all clips are offloaded and verified on your Mac**. Offloading on a depleted battery can trigger Camera SoC RTC brownouts and batch-remux timestamp collisions (`91ms` spacing in reverse order).
+2. **Low-Battery Offload & Firmware Rule (Critical — Magnetic Cable Is Charge-Only, Not Data):**
+   - **Hardware Note:** BleeqUP's magnetic pogo-pin cable is **power/charge-only (no USB data lines — it cannot mount the glasses as a USB drive on a Mac)**; all media offloads wirelessly over Wi-Fi via the BleeqUP iOS app.
+   - Whenever the glasses drop near empty on a ride, **plug them into external USB power before opening the BleeqUP iOS app to offload over Wi-Fi**, and **never install a firmware update until all clips are offloaded and verified on your Mac**. Offloading on a depleted battery can trigger Camera SoC RTC brownouts and batch-remux timestamp collisions (`91ms` spacing in reverse order).
 3. **Skip BleeqUP "AI-Tracking" & Rely on Your Garmin Edge 1040:**
    - You do **not** need to run BleeqUP's in-app AI-Tracking during the ride (which drains iPhone battery and splits GPX files on cafe stops).
    - Record your ride normally on your **Garmin Edge 1040** (which captures superior multi-band GNSS, barometric elevation, speed, heart rate, cadence, and power). Export the `.gpx` (or `.fit` $\rightarrow$ `.gpx`) into your ride folder and run `ranger-sync`—and use your Garmin telemetry directly in DaVinci Resolve / Telemetry Overlay for high-bitrate 3K HUD overlays.
